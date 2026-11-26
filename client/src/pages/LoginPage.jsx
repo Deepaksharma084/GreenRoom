@@ -4,6 +4,8 @@ import { API_BASE_URL } from '../config.js';
 
 export default function LoginPage() {
     const [name, setName] = useState("");
+    const [errorMessage, setErrorMessage] = useState("");
+    const [isLoading, setIsLoading] = useState(false);
     const navigate = useNavigate();
 
     const handleSubmit = async (e) => {
@@ -12,9 +14,12 @@ export default function LoginPage() {
         const trimmedName = name.trim();
 
         if (!trimmedName) {
-            alert("Please enter your name.");
+            setErrorMessage("Please enter your name.");
             return;
         }
+
+        setIsLoading(true);
+        setErrorMessage("");
 
         try {
             const response = await fetch(`/auth/guest`, {
@@ -26,11 +31,18 @@ export default function LoginPage() {
                 body: JSON.stringify({ name: trimmedName })
             });
 
+            const data = await response.json();
+
             if (response.ok) {
                 navigate("/");
+                return;
             }
-        } catch (error) {
-            console.error('Login error:', error);
+
+            setErrorMessage(data?.error || "Unable to sign in. Please try again.");
+        } catch {
+            setErrorMessage("Unable to sign in. Please check your connection.");
+        } finally {
+            setIsLoading(false);
         }
     };
 
@@ -55,16 +67,24 @@ export default function LoginPage() {
                             type="text"
                             placeholder="Enter your name"
                             value={name}
-                            onChange={(e) => setName(e.target.value)}
+                            onChange={(e) => {
+                                setName(e.target.value);
+                                if (errorMessage) setErrorMessage("");
+                            }}
                             className="rounded-full border border-emerald-200/80 bg-white/80 px-5 py-3 text-base text-emerald-950 outline-none transition-all duration-300 placeholder:text-emerald-700/60 focus:border-emerald-400 focus:bg-white"
                         />
 
+                        {errorMessage && (
+                            <p className="text-sm font-semibold text-red-600">{errorMessage}</p>
+                        )}
+
                         <button
                             type="submit"
-                            className="glassy-button group relative overflow-hidden rounded-full bg-emerald-950 px-5 py-3 font-semibold text-emerald-50 shadow-lg shadow-emerald-900/30"
+                            disabled={isLoading}
+                            className="glassy-button group relative overflow-hidden rounded-full bg-emerald-950 px-5 py-3 font-semibold text-emerald-50 shadow-lg shadow-emerald-900/30 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                             <span className="relative z-10 inline-block transition-transform duration-300 group-hover:-translate-y-0.5">
-                                Start
+                                {isLoading ? "Starting..." : "Start"}
                             </span>
                         </button>
                     </form>

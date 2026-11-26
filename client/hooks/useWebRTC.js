@@ -357,7 +357,6 @@ export default function useWebRTC(roomId, currentUser) {
         };
 
         const handleUserLeft = ({ socketId }) => {
-            console.log("User left:", socketId);
             const peerConnection = peerConnections.current[socketId];
 
             if (peerConnection) {
@@ -374,7 +373,6 @@ export default function useWebRTC(roomId, currentUser) {
         };
 
         const handleConnect = () => {
-            console.log("Socket connected:", socket.id);
             setConnectionStatus("connected");
 
             socket.emit("join-room", {
@@ -384,7 +382,6 @@ export default function useWebRTC(roomId, currentUser) {
         };
 
         const handleDisconnect = () => {
-            console.log("Socket disconnected");
             setConnectionStatus("disconnected");
         };
 
@@ -408,7 +405,6 @@ export default function useWebRTC(roomId, currentUser) {
 
         // Phase 22: Meeting Ended by Host
         const handleMeetingEnded = () => {
-            console.log("Meeting ended by host");
             handleLeave();
             setIsMeetingEnded(true);
         };

@@ -36,8 +36,7 @@ export default function JoinRoomPage() {
             }
 
             setErrorMessage(data?.error || 'Unable to join meeting. Please try again.');
-        } catch (error) {
-            console.error('Join meeting error:', error);
+        } catch {
             setErrorMessage('Unable to join meeting. Please try again.');
         } finally {
             setIsJoining(false);
@@ -80,14 +79,9 @@ export default function JoinRoomPage() {
                         </label>
 
                         <p className="text-sm font-semibold text-emerald-700">Example: A7K92P</p>
-                        {errorMessage && <p className="text-sm text-red-600">
-                            {errorMessage}{errorMessage === 'Authentication required' ? (() => {
-                                setTimeout(() => {
-                                    navigate("/login");
-                                }, 2000);
-                                return '';
-                            })() : ''}
-                        </p>}
+                        {errorMessage && (
+                            <p className="text-sm font-semibold text-red-600">{errorMessage}</p>
+                        )}
 
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                             <button

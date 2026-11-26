@@ -36,8 +36,7 @@ export default function CreateRoomPage() {
             }
 
             setErrorMessage(data?.error || 'Unable to create room. Please try again.');
-        } catch (error) {
-            console.error('Create room error:', error);
+        } catch {
             setErrorMessage('Unable to create room. Please try again.');
         } finally {
             setIsCreating(false);
@@ -78,12 +77,9 @@ export default function CreateRoomPage() {
                         </label>
 
                         <p className="text-sm font-semibold text-emerald-700">Example: Weekly Team Sync</p>
-                        {errorMessage}{errorMessage === 'Authentication required' ? (() => {
-                            setTimeout(() => {
-                                navigate("/login");
-                            }, 2000);
-                            return '';
-                        })() : ''}
+                        {errorMessage && (
+                            <p className="text-sm font-semibold text-red-600">{errorMessage}</p>
+                        )}
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                             <button
                                 type="submit"

@@ -70,7 +70,6 @@ export const initializeSocket = (io) => {
     const socketRoomMap = new Map();
 
     io.on("connection", (socket) => {
-        console.log(`Socket connected: ${socket.id} (${socket.user?.name})`);
 
         socket.on("join-room", async ({ roomId, name }) => {
             const roomID = roomId?.trim().toUpperCase();
@@ -123,10 +122,6 @@ export const initializeSocket = (io) => {
 
             // Join Socket.IO room
             socket.join(roomID);
-
-            console.log(
-                `${participantName} (${socket.id}) joined room ${roomID}${isHost ? " [HOST]" : ""}`
-            );
 
             // Tells the new participant who is already there
             socket.emit("existing-users", {
@@ -227,7 +222,6 @@ export const initializeSocket = (io) => {
 
         // DISCONNECT
         socket.on("disconnect", async () => {
-            console.log("Socket disconnected:", socket.id);
             const roomId = socketRoomMap.get(socket.id);
 
             if (roomId) {
