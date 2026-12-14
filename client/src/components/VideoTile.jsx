@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 
+// Hysteresis thresholds (0-255 average FFT magnitude) and hold window prevent
+// ambient background noise and frame-by-frame flickering on the speaker ring.
+const SPEAKING_START_THRESHOLD = 22;
+const SPEAKING_STOP_THRESHOLD = 14;
+const SPEAKING_HOLD_MS = 350;
+
 export default function VideoTile({
     stream,
     muted = false,
@@ -35,7 +41,7 @@ export default function VideoTile({
         let audioContext = null;
         let analyser = null;
         let source = null;
-        let processor = null;
+        let animationFrameId = null;
         let isCancelled = false;
 
         try {
@@ -48,15 +54,13 @@ export default function VideoTile({
             analyser.smoothingTimeConstant = 0.4;
 
             source = audioContext.createMediaStreamSource(stream);
-            processor = audioContext.createScriptProcessor(2048, 1, 1);
-
             source.connect(analyser);
-            analyser.connect(processor);
-            processor.connect(audioContext.destination);
 
             const dataArray = new Uint8Array(analyser.frequencyBinCount);
+            let speaking = false;
+            let lastSpokeAt = 0;
 
-            processor.onaudioprocess = () => {
+            const checkAudioLevel = () => {
                 if (isCancelled) return;
                 analyser.getByteFrequencyData(dataArray);
                 let sum = 0;
@@ -64,17 +68,31 @@ export default function VideoTile({
                     sum += dataArray[i];
                 }
                 const average = sum / dataArray.length;
-                setIsSpeaking(average > 14);
+                const now = performance.now();
+
+                if (average >= SPEAKING_START_THRESHOLD) {
+                    lastSpokeAt = now;
+                    if (!speaking) {
+                        speaking = true;
+                        setIsSpeaking(true);
+                    }
+                } else if (speaking && average < SPEAKING_STOP_THRESHOLD && now - lastSpokeAt > SPEAKING_HOLD_MS) {
+                    speaking = false;
+                    setIsSpeaking(false);
+                }
+
+                animationFrameId = requestAnimationFrame(checkAudioLevel);
             };
+
+            animationFrameId = requestAnimationFrame(checkAudioLevel);
         } catch {
             // Audio context may not initialize before first user gesture
         }
 
         return () => {
             isCancelled = true;
-            if (processor) {
-                processor.onaudioprocess = null;
-                processor.disconnect();
+            if (animationFrameId !== null) {
+                cancelAnimationFrame(animationFrameId);
             }
             if (source) source.disconnect();
             if (analyser) analyser.disconnect();

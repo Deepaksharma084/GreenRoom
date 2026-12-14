@@ -1,6 +1,7 @@
 import express from "express";
 import passport from "passport";
 import verifyJWT from "../middleware/verifyJWT.js";
+import { createRateLimiter } from "../middleware/rateLimiter.js";
 
 import {
     guestLogin,
@@ -11,7 +12,13 @@ import {
 
 const router = express.Router();
 
-router.post("/guest", guestLogin);
+const authLimiter = createRateLimiter({
+    windowMs: 60000,
+    max: 15,
+    message: "Too many login attempts. Please wait a moment."
+});
+
+router.post("/guest", authLimiter, guestLogin);
 
 router.get(
     "/google",

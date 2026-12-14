@@ -155,9 +155,9 @@ export default function HomePage() {
                             <p className="text-center text-sm text-emerald-800">No meeting history found.</p>
                         ) : (
                             <div className="flex max-h-64 flex-col gap-2.5 overflow-y-auto pr-1">
-                                {history.map((m, idx) => (
+                                {history.map((m) => (
                                     <div
-                                        key={idx}
+                                        key={m.meeting_id || `${m.room_id}-${m.joined_at}`}
                                         className="flex items-center justify-between rounded-xl border border-white/30 bg-white/40 px-4 py-3 text-xs"
                                     >
                                         <div>

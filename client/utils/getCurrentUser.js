@@ -1,9 +1,7 @@
-import { API_BASE_URL } from "../src/config.js";
-
 export const getCurrentUser = async () => {
     try {
         const response = await fetch(
-            `${API_BASE_URL}/auth/me`,
+            "/auth/me",
             {
                 credentials: "include"
             }

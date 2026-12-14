@@ -1,24 +1,21 @@
-import express from "express";
 import pool from "../db.js";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
+import { sanitizeString } from "../utils/validators.js";
 
 export const guestLogin = async (req, res) => {
-    const { name } = req.body;
+    const { name } = req.body || {};
+    const displayName = sanitizeString(name, 60);
 
-    const displayName = name.trim();
     // Validate the name
-    if (!name || !displayName) {
-
+    if (!displayName) {
         return res.status(400).json({
             error: "Name is required"
         });
-
     }
 
     try {
         const jti = crypto.randomUUID();
-        console.log("This is jti" + " " + jti);
 
         const token = jwt.sign(
             {
@@ -31,7 +28,6 @@ export const guestLogin = async (req, res) => {
                 expiresIn: "24h"
             }
         );
-        console.log("This is the token" + " " + token);
 
         // Calculate database expiry
         const decoded = jwt.decode(token);
@@ -82,8 +78,8 @@ export const googleCallback = async (req, res) => {
             photos
         } = req.user;
 
-        const email = emails[0].value;
-        const avatarUrl = photos[0].value;
+        const email = emails?.[0]?.value ?? null;
+        const avatarUrl = photos?.[0]?.value ?? null;
 
         const existingUser = await pool.query(
             `
@@ -117,7 +113,25 @@ export const googleCallback = async (req, res) => {
 
         } else {
 
-            user = existingUser.rows[0];
+            const updatedUser = await pool.query(
+                `
+                UPDATE users
+                SET
+                    name = $1,
+                    email = COALESCE($2, email),
+                    avatar_url = COALESCE($3, avatar_url)
+                WHERE id = $4
+                RETURNING *
+                `,
+                [
+                    displayName,
+                    email,
+                    avatarUrl,
+                    existingUser.rows[0].id
+                ]
+            );
+
+            user = updatedUser.rows[0];
 
         }
 

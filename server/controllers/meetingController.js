@@ -71,7 +71,7 @@ export const createMeeting = async (req, res) => {
         }
 
         // Generate unique room ID
-        const roomID = await generateRoomID();
+        const roomID = await generateRoomID(client);
 
         // Create meeting
         const meetingResult = await client.query(
@@ -187,13 +187,34 @@ export const validateMeeting = async (req, res) => {
         const isHost = (userId && meeting.host_user_id === userId) ||
                        (guestSessionId && meeting.host_guest_id === guestSessionId);
 
+        let isJoined = false;
+        if (userId || guestSessionId) {
+            const participantCheck = await pool.query(
+                `
+                SELECT id
+                FROM meeting_participants
+                WHERE meeting_id = $1
+                  AND left_at IS NULL
+                  AND (
+                      (user_id IS NOT NULL AND user_id = $2)
+                      OR
+                      (guest_session_id IS NOT NULL AND guest_session_id = $3)
+                  )
+                LIMIT 1
+                `,
+                [meeting.id, userId, guestSessionId]
+            );
+            isJoined = participantCheck.rows.length > 0;
+        }
+
         return res.status(200).json({
             meeting: {
                 id: meeting.id,
                 roomId: meeting.room_id,
                 roomName: meeting.room_name,
                 status: meeting.status,
-                isHost: Boolean(isHost)
+                isHost: Boolean(isHost),
+                isJoined
             }
         });
 
@@ -369,6 +390,7 @@ export const leaveMeeting = async (req, res) => {
             UPDATE meeting_participants
             SET left_at = CURRENT_TIMESTAMP
             WHERE meeting_id = $1
+              AND left_at IS NULL
               AND (
                   (user_id IS NOT NULL AND user_id = $2)
                   OR

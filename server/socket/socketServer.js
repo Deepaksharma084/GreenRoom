@@ -186,40 +186,6 @@ export const initializeSocket = (io) => {
             });
         });
 
-        // Phase 22: Host Ends Meeting
-        socket.on("end-meeting", async ({ roomId }) => {
-            const roomID = roomId?.trim().toUpperCase();
-            if (!roomID || !socket.user) return;
-
-            try {
-                const meetingResult = await pool.query(
-                    "SELECT id, host_user_id, host_guest_id, status FROM meetings WHERE room_id = $1",
-                    [roomID]
-                );
-
-                if (meetingResult.rows.length > 0) {
-                    const meeting = meetingResult.rows[0];
-                    const isHost =
-                        (socket.user.type === "user" && meeting.host_user_id === socket.user.id) ||
-                        (socket.user.type === "guest" && meeting.host_guest_id === socket.user.id);
-
-                    if (isHost) {
-                        await pool.query(
-                            "UPDATE meetings SET status = 'ENDED', ended_at = CURRENT_TIMESTAMP WHERE id = $1",
-                            [meeting.id]
-                        );
-                        await pool.query(
-                            "UPDATE meeting_participants SET left_at = CURRENT_TIMESTAMP WHERE meeting_id = $1 AND left_at IS NULL",
-                            [meeting.id]
-                        );
-                        io.to(roomID).emit("meeting-ended");
-                    }
-                }
-            } catch (err) {
-                console.error("Socket end-meeting error:", err);
-            }
-        });
-
         // DISCONNECT
         socket.on("disconnect", async () => {
             const roomId = socketRoomMap.get(socket.id);

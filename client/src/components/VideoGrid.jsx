@@ -8,7 +8,9 @@ export default function VideoGrid({
     currentUser,
     isLocalHost = false
 }) {
-    const totalParticipants = (localStream ? 1 : 0) + remoteStreams.length;
+    const hasLocalMedia = Boolean(localStream && localStream.getTracks().length > 0);
+    const showLocalTile = Boolean(localStream && (hasLocalMedia || remoteStreams.length === 0));
+    const totalParticipants = (showLocalTile ? 1 : 0) + remoteStreams.length;
 
     // Responsive grid classes based on participant count
     const getGridClasses = () => {
@@ -29,7 +31,7 @@ export default function VideoGrid({
         <div
             className={`grid min-h-screen gap-2 bg-black p-2 pb-24 ${getGridClasses()}`}
         >
-            {localStream && (
+            {showLocalTile && (
                 <VideoTile
                     stream={localStream}
                     name={currentUser?.name || "You"}

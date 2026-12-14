@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import socket from "../socket/socket.js";
+import socket from "../src/socket/socket.js";
 import { getIceServers } from "../src/utils/iceConfig.js";
 
 export default function useWebRTC(roomId, currentUser) {
@@ -20,6 +20,8 @@ export default function useWebRTC(roomId, currentUser) {
     const pendingCandidates = useRef({});
     const screenStreamRef = useRef(null);
     const iceServersRef = useRef([{ urls: "stun:stun.l.google.com:19302" }]);
+    const isMountedRef = useRef(false);
+    const activeRoomRef = useRef(null);
 
     const toggleMicrophone = () => {
         const stream = localStreamRef.current;
@@ -67,14 +69,18 @@ export default function useWebRTC(roomId, currentUser) {
         if (screenStreamRef.current) {
             screenStreamRef.current.getTracks().forEach((track) => track.stop());
             screenStreamRef.current = null;
-            setIsScreenSharing(false);
+            if (isMountedRef.current) {
+                setIsScreenSharing(false);
+            }
         }
 
         // Stop local media tracks
         if (localStreamRef.current) {
             localStreamRef.current.getTracks().forEach((track) => track.stop());
             localStreamRef.current = null;
-            setLocalStream(null);
+            if (isMountedRef.current) {
+                setLocalStream(null);
+            }
         }
 
         // Close all peer connections
@@ -84,18 +90,27 @@ export default function useWebRTC(roomId, currentUser) {
         peerHosts.current = {};
         pendingCandidates.current = {};
 
-        setRemoteStreams([]);
+        if (isMountedRef.current) {
+            setRemoteStreams([]);
+        }
 
-        // Disconnect socket
-        socket.disconnect();
-        setConnectionStatus("disconnected");
+        // Disconnect socket once per active room session
+        const wasActiveRoom = activeRoomRef.current !== null;
+        activeRoomRef.current = null;
+        if (wasActiveRoom && (socket.connected || socket.active)) {
+            socket.disconnect();
+        }
+        if (isMountedRef.current) {
+            setConnectionStatus("disconnected");
+        }
     };
 
-    // Host Ends Meeting for Everyone
+    // Host Ends Meeting cleanup (server ending is triggered via REST /meeting/end)
     const handleEndMeeting = () => {
-        socket.emit("end-meeting", { roomId });
         handleLeave();
-        setIsMeetingEnded(true);
+        if (isMountedRef.current) {
+            setIsMeetingEnded(true);
+        }
     };
 
     // Replace camera track with screen track on all peer connections
@@ -155,6 +170,8 @@ export default function useWebRTC(roomId, currentUser) {
 
     useEffect(() => {
         let isMounted = true;
+        isMountedRef.current = true;
+        activeRoomRef.current = roomId;
         let stream;
 
         const createPeerConnection = (remoteSocketId, remoteName, isHost) => {
@@ -373,6 +390,7 @@ export default function useWebRTC(roomId, currentUser) {
         };
 
         const handleConnect = () => {
+            if (!isMounted || activeRoomRef.current !== roomId) return;
             setConnectionStatus("connected");
 
             socket.emit("join-room", {
@@ -382,20 +400,24 @@ export default function useWebRTC(roomId, currentUser) {
         };
 
         const handleDisconnect = () => {
+            if (!isMounted) return;
             setConnectionStatus("disconnected");
         };
 
         const handleConnectError = (err) => {
+            if (!isMounted) return;
             console.error("Socket connection error:", err.message);
             setConnectionStatus("error");
             setMediaError(`Connection error: ${err.message}`);
         };
 
         const handleReconnectAttempt = () => {
+            if (!isMounted || activeRoomRef.current !== roomId) return;
             setConnectionStatus("reconnecting");
         };
 
         const handleReconnect = () => {
+            if (!isMounted || activeRoomRef.current !== roomId) return;
             setConnectionStatus("connected");
             socket.emit("join-room", {
                 roomId,
@@ -405,6 +427,7 @@ export default function useWebRTC(roomId, currentUser) {
 
         // Phase 22: Meeting Ended by Host
         const handleMeetingEnded = () => {
+            if (!isMounted || activeRoomRef.current === null) return;
             handleLeave();
             setIsMeetingEnded(true);
         };
@@ -511,6 +534,7 @@ export default function useWebRTC(roomId, currentUser) {
 
         return () => {
             isMounted = false;
+            isMountedRef.current = false;
 
             socket.off("connect", handleConnect);
             socket.off("disconnect", handleDisconnect);
@@ -539,7 +563,12 @@ export default function useWebRTC(roomId, currentUser) {
                 stream.getTracks().forEach((track) => track.stop());
             }
 
-            socket.disconnect();
+            if (activeRoomRef.current === roomId) {
+                activeRoomRef.current = null;
+                if (socket.connected || socket.active) {
+                    socket.disconnect();
+                }
+            }
         };
 
     }, [roomId, currentUser]);

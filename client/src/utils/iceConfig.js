@@ -1,7 +1,15 @@
-let cachedIceServers = null;
+const ICE_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
 
-export const getIceServers = async () => {
-    if (cachedIceServers) {
+let cachedIceServers = null;
+let cacheExpiresAt = 0;
+
+export const clearIceServersCache = () => {
+    cachedIceServers = null;
+    cacheExpiresAt = 0;
+};
+
+export const getIceServers = async ({ forceRefresh = false } = {}) => {
+    if (!forceRefresh && cachedIceServers && Date.now() < cacheExpiresAt) {
         return cachedIceServers;
     }
 
@@ -14,6 +22,7 @@ export const getIceServers = async () => {
             const data = await response.json();
             if (Array.isArray(data.iceServers) && data.iceServers.length > 0) {
                 cachedIceServers = data.iceServers;
+                cacheExpiresAt = Date.now() + ICE_CACHE_TTL_MS;
                 return cachedIceServers;
             }
         }

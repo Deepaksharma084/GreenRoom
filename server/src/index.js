@@ -20,11 +20,18 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 
-const allowedOrigins = [
-    'http://localhost:5173',
-    'http://192.168.1.6:5173',
-    process.env.CLIENT_URL
-].filter(Boolean);
+const extraOrigins = (process.env.ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+const allowedOrigins = Array.from(
+    new Set([
+        'http://localhost:5173',
+        process.env.CLIENT_URL,
+        ...extraOrigins
+    ].filter(Boolean))
+);
 
 const corsOptions = {
     origin: function (origin, callback) {

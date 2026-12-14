@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export default function MeetingControls({
     isMicOn,
@@ -15,6 +15,30 @@ export default function MeetingControls({
     onEndMeeting
 }) {
     const [showConfirmEnd, setShowConfirmEnd] = useState(false);
+    const confirmContainerRef = useRef(null);
+
+    useEffect(() => {
+        if (!showConfirmEnd) return;
+
+        const handleClickOutside = (event) => {
+            if (confirmContainerRef.current && !confirmContainerRef.current.contains(event.target)) {
+                setShowConfirmEnd(false);
+            }
+        };
+
+        const handleKeyDown = (event) => {
+            if (event.key === "Escape") {
+                setShowConfirmEnd(false);
+            }
+        };
+
+        document.addEventListener("mousedown", handleClickOutside);
+        document.addEventListener("keydown", handleKeyDown);
+        return () => {
+            document.removeEventListener("mousedown", handleClickOutside);
+            document.removeEventListener("keydown", handleKeyDown);
+        };
+    }, [showConfirmEnd]);
 
     return (
         <div className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-center gap-3 bg-zinc-900/90 px-4 py-4 backdrop-blur-sm sm:gap-4">
@@ -81,7 +105,7 @@ export default function MeetingControls({
 
             {/* Phase 22 & 23: Host End Meeting for Everyone */}
             {isHost && (
-                <div className="relative">
+                <div className="relative" ref={confirmContainerRef}>
                     <button
                         onClick={() => setShowConfirmEnd((prev) => !prev)}
                         title="End meeting for everyone"
