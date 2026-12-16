@@ -60,12 +60,36 @@ const apiLimiter = createRateLimiter({
 });
 app.use(apiLimiter);
 
-app.get('/', (req, res) => {
+app.get('/health', (req, res) => {
     res.status(200).send('Server is alive and running!');
 });
 
 app.use("/auth", authRoutes);
 app.use("/meeting", meetingRoutes);
+
+// Serve React production build
+const clientDistPath = path.resolve(__dirname, "../../client/dist");
+
+app.use(express.static(clientDistPath));
+
+// React Router fallback
+app.use((req, res, next) => {
+    if (
+        req.method !== "GET" ||
+        req.path.startsWith("/auth") ||
+        req.path.startsWith("/meeting") ||
+        req.path.startsWith("/socket.io")
+    ) {
+        return next();
+    }
+
+    res.sendFile(
+        path.join(clientDistPath, "index.html"),
+        (err) => {
+            if (err) next(err);
+        }
+    );
+});
 
 // Http server and socket.io setup
 const server = http.createServer(app);
