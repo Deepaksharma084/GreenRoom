@@ -10,6 +10,7 @@ import { Server } from "socket.io";
 dotenv.config();
 
 import { initializeSocket } from "../socket/socketServer.js";
+import pool from "../db.js";
 import passport from "../config/passport.js";
 import authRoutes from "../routes/authRoutes.js";
 import meetingRoutes from "../routes/meetingRoutes.js";
@@ -129,4 +130,7 @@ const PORT = process.env.PORT || 5000;
 
 server.listen(PORT, "0.0.0.0", () => {
     console.log(`Server is running on port ${PORT}`);
+    pool.query("SELECT 1")
+        .then(() => console.log("PostgreSQL connection verified"))
+        .catch((err) => console.error("PostgreSQL connection check failed:", err));
 });

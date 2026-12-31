@@ -63,7 +63,7 @@ export const guestLogin = async (req, res) => {
         });
 
     } catch (err) {
-        console.error(err.message);
+        console.error("Guest login error:", err);
         return res.status(500).json({ error: "Internal server error" });
     }
 };
