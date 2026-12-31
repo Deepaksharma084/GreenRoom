@@ -19,35 +19,49 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
+app.set("trust proxy", 1);
+
+const normalizeOrigin = (url) => (url ? url.trim().replace(/\/+$/, "") : "");
 
 const extraOrigins = (process.env.ALLOWED_ORIGINS || "")
     .split(",")
-    .map((origin) => origin.trim())
+    .map(normalizeOrigin)
     .filter(Boolean);
 
 const allowedOrigins = Array.from(
     new Set([
         'http://localhost:5173',
-        process.env.CLIENT_URL,
+        normalizeOrigin(process.env.CLIENT_URL),
+        normalizeOrigin(process.env.RENDER_EXTERNAL_URL),
         ...extraOrigins
     ].filter(Boolean))
 );
 
-const corsOptions = {
-    origin: function (origin, callback) {
-        if (!origin) return callback(null, true);
-        if (allowedOrigins.indexOf(origin) === -1) {
-            const msg = 'The CORS policy for this site does not allow access from the specified Origin.';
-            return callback(new Error(msg), false);
-        }
-        return callback(null, true);
-    },
-    credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'Cache-Control', 'Pragma', 'Expires']
+const corsDelegate = (req, callback) => {
+    const origin = normalizeOrigin(req.header("Origin"));
+    const corsConfig = {
+        origin: true,
+        credentials: true,
+        methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+        allowedHeaders: ['Content-Type', 'Authorization', 'Cache-Control', 'Pragma', 'Expires']
+    };
+
+    if (!origin) {
+        return callback(null, corsConfig);
+    }
+
+    const host = req.header("x-forwarded-host") || req.header("host");
+    const protocol = (req.header("x-forwarded-proto") || req.protocol || "https").split(",")[0].trim();
+    const sameOrigin = host ? normalizeOrigin(`${protocol}://${host}`) : "";
+
+    if (origin === sameOrigin || allowedOrigins.includes(origin)) {
+        return callback(null, corsConfig);
+    }
+
+    return callback(new Error('The CORS policy for this site does not allow access from the specified Origin.'), { origin: false });
 };
 
-app.use(cors(corsOptions));
+app.use(cors(corsDelegate));
 app.use(cookieParser());
 app.use(express.json());
 app.use(passport.initialize());
@@ -72,13 +86,14 @@ const clientDistPath = path.resolve(__dirname, "../../client/dist");
 
 app.use(express.static(clientDistPath));
 
-// React Router fallback
+// React Router fallback (never intercept missing static asset files)
 app.use((req, res, next) => {
     if (
         req.method !== "GET" ||
         req.path.startsWith("/auth") ||
         req.path.startsWith("/meeting") ||
-        req.path.startsWith("/socket.io")
+        req.path.startsWith("/socket.io") ||
+        req.path.startsWith("/assets")
     ) {
         return next();
     }
@@ -95,7 +110,13 @@ app.use((req, res, next) => {
 const server = http.createServer(app);
 const io = new Server(server, {
     cors: {
-        origin: allowedOrigins,
+        origin: (origin, callback) => {
+            const normalized = normalizeOrigin(origin);
+            if (!normalized || allowedOrigins.includes(normalized)) {
+                return callback(null, true);
+            }
+            return callback(new Error('Not allowed by CORS'));
+        },
         credentials: true
     }
 });
