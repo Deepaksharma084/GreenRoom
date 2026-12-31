@@ -128,9 +128,12 @@ app.set("io", io);
 
 const PORT = process.env.PORT || 5000;
 
-server.listen(PORT, "0.0.0.0", () => {
+server.listen(PORT, "0.0.0.0", async () => {
     console.log(`Server is running on port ${PORT}`);
-    pool.query("SELECT 1")
-        .then(() => console.log("PostgreSQL connection verified"))
-        .catch((err) => console.error("PostgreSQL connection check failed:", err));
+    try {
+        await pool.query("SELECT 1");
+        console.log("PostgreSQL connection verified");
+    } catch (err) {
+        console.error("PostgreSQL connection check failed:", err);
+    }
 });

@@ -11,14 +11,61 @@ if (typeof dns.setDefaultResultOrder === "function") {
 
 const isProduction = process.env.NODE_ENV === "production";
 
-const buildDatabaseUrlConfig = (rawUrl) => {
+const safeDecode = (value) => {
     try {
-        const parsed = new URL(rawUrl);
+        return decodeURIComponent(value);
+    } catch {
+        return value;
+    }
+};
+
+const buildDatabaseUrlConfig = (rawUrl) => {
+    const cleaned = rawUrl.trim().replace(/^['"]|['"]$/g, "");
+    const schemeMatch = cleaned.match(/^(postgres(?:ql)?):\/\/(.+)$/i);
+
+    if (!schemeMatch) {
+        return {
+            connectionString: cleaned,
+            ssl: { rejectUnauthorized: false }
+        };
+    }
+
+    const rest = schemeMatch[2];
+    const atIndex = rest.lastIndexOf("@");
+
+    // Parse auth and host separately so unencoded special chars in password (e.g. @, #, /) don't throw ERR_INVALID_URL
+    if (atIndex !== -1) {
+        const authPart = rest.slice(0, atIndex);
+        const hostAndPath = rest.slice(atIndex + 1);
+        const colonIndex = authPart.indexOf(":");
+
+        const user = colonIndex !== -1 ? safeDecode(authPart.slice(0, colonIndex)) : safeDecode(authPart);
+        const password = colonIndex !== -1 ? safeDecode(authPart.slice(colonIndex + 1)) : "";
+
+        try {
+            const hostUrl = new URL(`postgres://${hostAndPath}`);
+            const sslMode = hostUrl.searchParams.get("sslmode");
+            const database = safeDecode(hostUrl.pathname.replace(/^\/+/, "")) || "postgres";
+
+            return {
+                user,
+                password,
+                host: hostUrl.hostname,
+                port: Number(hostUrl.port) || 5432,
+                database,
+                ssl: sslMode === "disable" ? false : { rejectUnauthorized: false }
+            };
+        } catch (err) {
+            console.error("Invalid DATABASE_URL host/path format:", err.message);
+        }
+    }
+
+    try {
+        const parsed = new URL(cleaned);
         const sslMode = parsed.searchParams.get("sslmode");
         if (sslMode === "disable") {
-            return { connectionString: rawUrl, ssl: false };
+            return { connectionString: cleaned, ssl: false };
         }
-        // Remove sslmode so pg-connection-string does not overwrite rejectUnauthorized: false
         parsed.searchParams.delete("sslmode");
         return {
             connectionString: parsed.toString(),
@@ -26,7 +73,7 @@ const buildDatabaseUrlConfig = (rawUrl) => {
         };
     } catch {
         return {
-            connectionString: rawUrl,
+            connectionString: cleaned,
             ssl: { rejectUnauthorized: false }
         };
     }
